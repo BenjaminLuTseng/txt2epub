@@ -1,7 +1,7 @@
 import * as ingest from './ingest.js';
 // Versioned filename prevents GitHub Pages/CDN/browser caches from serving the
 // pre-inline-heading parser after a deployment.
-import * as chap from './chapters-v3.js?rev=chapter-marker-only-2';
+import * as chap from './chapters-v3.js?rev=chapter-sequence-3';
 import * as cover from './cover.js';
 import * as ai from './ai.js';
 import { build as buildEpub } from './epub.js';
