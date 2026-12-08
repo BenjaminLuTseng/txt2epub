@@ -171,15 +171,30 @@ function cnNumber(value) {
 }
 
 function repairEmbeddedFirstHeading(lines) {
+  const markerRe = new RegExp(`第(?<num>[${CN_NUM}]{1,12})章`, 'gu');
+  const selected = new Set();
+  let expected = null;
+  lines.forEach((line, lineIndex) => {
+    [...line.matchAll(markerRe)].forEach((match, matchIndex) => {
+      const number = cnNumber(match.groups.num);
+      if (number == null) return;
+      if (expected == null || number === expected || number > expected) {
+        selected.add(`${lineIndex}:${matchIndex}`);
+        expected = number + 1;
+      }
+    });
+  });
+
   const repaired = [];
-  for (const line of lines) {
-    const matches = [...line.matchAll(new RegExp(`第(?<num>[${CN_NUM}]{1,12})章`, 'gu'))];
-    if (!matches.length) {
+  lines.forEach((line, lineIndex) => {
+    const matches = [...line.matchAll(markerRe)];
+    const chosen = matches.filter((_, matchIndex) => selected.has(`${lineIndex}:${matchIndex}`));
+    if (!chosen.length) {
       repaired.push(line);
-      continue;
+      return;
     }
     let cursor = 0;
-    for (const match of matches) {
+    for (const match of chosen) {
       const before = line.slice(cursor, match.index);
       if (before.trim()) repaired.push(before);
       repaired.push(`第${match.groups.num}章`);
@@ -187,7 +202,7 @@ function repairEmbeddedFirstHeading(lines) {
     }
     const after = line.slice(cursor);
     if (after.trim()) repaired.push(after);
-  }
+  });
   return repaired;
 }
 

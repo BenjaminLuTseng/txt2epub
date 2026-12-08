@@ -266,20 +266,46 @@ def _cn_number(value: str) -> int | None:
 
 
 def _repair_embedded_first_heading(lines: list[str]) -> list[str]:
-    """Split every 第X章 marker, wherever it occurs in a source line.
+    """Split the numbered chapter sequence, including glued headings.
 
-    The text before a marker remains body text, while the marker becomes an
-    exact heading. This intentionally discards labels such as 綠晨, 清心居,
-    and upload-site boilerplate before the marker.
+    The source sometimes glues a real heading to the previous paragraph, but
+    it also mentions 第一章 in ordinary prose. Follow the numeric sequence so
+    real chapter markers are split while later prose references and duplicate
+    damaged copies are left inside their preceding chapter.
     """
+    marker_re = re.compile(rf"第(?P<num>[{_CN_NUM}]{{1,12}})章")
+    selected: set[tuple[int, int]] = set()
+    expected: int | None = None
+    for line_no, line in enumerate(lines):
+        for match_no, match in enumerate(marker_re.finditer(line)):
+            number = _cn_number(match.group("num"))
+            if number is None:
+                continue
+            if expected is None:
+                expected = number + 1
+                selected.add((line_no, match_no))
+            elif number == expected:
+                expected += 1
+                selected.add((line_no, match_no))
+            elif number > expected:
+                # Allow a genuinely missing chapter instead of abandoning the
+                # rest of the book, but never move backwards for prose.
+                expected = number + 1
+                selected.add((line_no, match_no))
+
     repaired: list[str] = []
-    for line in lines:
-        matches = list(re.finditer(rf"第(?P<num>[{_CN_NUM}]{{1,12}})章", line))
-        if not matches:
+    for line_no, line in enumerate(lines):
+        matches = list(marker_re.finditer(line))
+        chosen = [
+            (match_no, match)
+            for match_no, match in enumerate(matches)
+            if (line_no, match_no) in selected
+        ]
+        if not chosen:
             repaired.append(line)
             continue
         cursor = 0
-        for match in matches:
+        for _, match in chosen:
             before = line[cursor : match.start()]
             if before.strip():
                 repaired.append(before)
